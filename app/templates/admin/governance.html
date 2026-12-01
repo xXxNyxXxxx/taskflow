@@ -220,7 +220,14 @@
           <td>
             <span class="tf-pill" style="text-transform: capitalize;">{{ log.action.replace('_', ' ') }}</span>
           </td>
-          <td>{{ log.actor.full_name if log.actor else 'System' }}</td>
+          <td>
+            {% if log.actor %}
+              <strong>{{ log.actor.full_name }}</strong>
+              <span style="font-size: 0.72rem; color: var(--text-secondary);">({{ log.actor.role.replace('_', ' ')|title }})</span>
+            {% else %}
+              <span style="color: var(--text-secondary);">System</span>
+            {% endif %}
+          </td>
           <td>
             <div>{{ log.reason or '—' }}</div>
             {% if log.diff_payload %}

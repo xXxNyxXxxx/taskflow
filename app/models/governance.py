@@ -85,3 +85,4 @@ class AuditLog(db.Model):
     )
 
     organization: Mapped["Organization"] = relationship(back_populates="audit_logs")
+    actor: Mapped["User | None"] = relationship(foreign_keys=[actor_id])

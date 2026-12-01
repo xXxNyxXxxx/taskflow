@@ -37,6 +37,10 @@ def normalize_utc(dt: datetime) -> datetime:
         return dt.replace(tzinfo=timezone.utc)
     return dt.astimezone(timezone.utc)
 
+def _max_subtask_due_date(parent_due_date: date) -> date:
+    """Leaves a 1-day review buffer before parent_due_date (unless parent is due today/past)."""
+    buffered = parent_due_date - timedelta(days=1)
+    return max(date.today(), buffered)
 
 def get_tenant_project(project_id: int, organization_id: int) -> Project:
     project = Project.query.filter_by(
@@ -262,7 +266,8 @@ def instantiate_project_template(
 
         for sub_item in item.get("subtasks", []):
             raw_sub_due = base_date + timedelta(days=int(sub_item.get("offset_days", 1)))
-            clamped_sub_due = min(raw_sub_due, clamped_parent_due)
+            max_sub_due = _max_subtask_due_date(clamped_parent_due)
+            clamped_sub_due = min(raw_sub_due, max_sub_due)
             sub_priority = sub_item.get("priority", "medium")
             if sub_priority not in VALID_PRIORITIES:
                 sub_priority = "medium"
@@ -327,10 +332,14 @@ def create_task(
         _assert_task_unlocked(parent_task, actor)
         if parent_task.parent_task_id is not None:
             raise TaskServiceError("Maximum 2-tier hierarchy enforced: subtasks cannot have child subtasks.")
-        if due_date > parent_task.due_date:
+
+        max_sub_due = _max_subtask_due_date(parent_task.due_date)
+        if due_date > max_sub_due:
             raise TaskServiceError(
-                f"Subtask due date ({due_date}) cannot exceed parent task due date ({parent_task.due_date})."
+                f"Subtask due date ({due_date}) cannot exceed {max_sub_due} "
+                f"(leaves a 1-day review buffer before parent task due date {parent_task.due_date})."
             )
+        
         # Only Super Admin, Project Lead, or Parent Task Assignee can create subtasks
         if actor.role == "member" and parent_task.assignee_id != actor.id:
             raise TaskServiceError("Members can only add subtasks under parent tasks assigned to them.")
@@ -847,10 +856,13 @@ def extend_task_deadline(
             f"Extended due date ({new_due_date}) cannot exceed the project target ({project.est_completion_date})."
         )
 
-    if task.parent_task is not None and new_due_date > task.parent_task.due_date:
-        raise TaskServiceError(
-            f"Subtask extended due date ({new_due_date}) cannot exceed parent due date ({task.parent_task.due_date})."
-        )
+    if task.parent_task is not None:
+        max_sub_due = _max_subtask_due_date(task.parent_task.due_date)
+        if new_due_date > max_sub_due:
+            raise TaskServiceError(
+                f"Subtask extended due date ({new_due_date}) cannot exceed {max_sub_due} "
+                f"(1-day review buffer before parent due date {task.parent_task.due_date})."
+            )
 
     old_due = task.due_date
     task.due_date = new_due_date

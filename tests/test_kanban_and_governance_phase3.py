@@ -102,12 +102,12 @@ def test_cascading_date_caps_and_two_tier_limit(db_session):
         assignee_id=member.id,
     )
 
-    # 3. Subtask due date exceeding parent.due_date (even if <= project target) must fail
-    with pytest.raises(TaskServiceError, match="cannot exceed parent task due date"):
+    # 3. Subtask due date exceeding parent review buffer (even if <= project target) must fail
+    with pytest.raises(TaskServiceError, match="1-day review buffer before parent task due date"):
         create_task(
             project_id=project.id,
-            actor=member,
-            title="Late Subtask",
+            actor=lead,
+            title="Too Late Subtask",
             due_date=parent_due + timedelta(days=2),
             parent_task_id=parent.id,
         )
@@ -561,3 +561,53 @@ def test_phase3_6_high_priority_extension_requires_detailed_reason(db_session):
         reason="Client payment processor sandbox credentials were delayed by 3 days.",
     )
     assert ext.new_due_date == date.today() + timedelta(days=8)
+
+def test_phase3_6_subtask_buffer_and_audit_actor_display(db_session):
+    org, admin, lead1, lead2, member = seed_workspace(db_session, slug="buf-org")
+    parent_due = date.today() + timedelta(days=5)
+
+    project = create_project(
+        actor=lead1,
+        title="Buffer & Audit Project",
+        description=None,
+        est_completion_date=date.today() + timedelta(days=15),
+    )
+    parent = create_task(
+        project_id=project.id,
+        actor=lead1,
+        title="Release v1",
+        due_date=parent_due,
+        assignee_id=member.id,
+    )
+
+    # Setting subtask due_date equal to parent_due must fail (requires 1-day buffer)
+    with pytest.raises(TaskServiceError, match="1-day review buffer"):
+        create_task(
+            project_id=project.id,
+            actor=lead1,
+            title="QA Smoke Check",
+            due_date=parent_due,
+            assignee_id=member.id,
+            parent_task_id=parent.id,
+        )
+
+    # Setting subtask due_date to parent_due - 1 day succeeds
+    sub = create_task(
+        project_id=project.id,
+        actor=lead1,
+        title="QA Smoke Check",
+        due_date=parent_due - timedelta(days=1),
+        assignee_id=member.id,
+        parent_task_id=parent.id,
+    )
+    assert sub.due_date == parent_due - timedelta(days=1)
+
+    # Verify AuditLog resolves actor relationship properly
+    latest_log = (
+        AuditLog.query.filter_by(organization_id=org.id, project_id=project.id)
+        .order_by(AuditLog.id.desc())
+        .first()
+    )
+    assert latest_log is not None
+    assert latest_log.actor is not None
+    assert latest_log.actor.full_name == lead1.full_name

@@ -559,8 +559,16 @@
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
                   <input type="hidden" name="parent_task_id" value="{{ task.id }}" />
                   <input type="text" name="title" class="tf-mini-input" placeholder="New subtask title..." required />
+                  {% set sub_max_date = (task.due_date - timedelta(days=1)) if task.due_date > today else task.due_date %}
                   <div style="display: flex; gap: 0.35rem;">
-                    <input type="date" name="due_date" class="tf-mini-input" max="{{ task.due_date.strftime('%Y-%m-%d') }}" required />
+                    <input
+                      type="date"
+                      name="due_date"
+                      class="tf-mini-input"
+                      max="{{ sub_max_date.strftime('%Y-%m-%d') }}"
+                      title="Max {{ sub_max_date.strftime('%Y-%m-%d') }} (1-day review buffer before parent task)"
+                      required
+                    />
                     {% if is_lead_or_admin %}
                       <select name="assignee_id" class="tf-mini-select">
                         <option value="">Unassigned</option>

@@ -5,6 +5,7 @@ from app.blueprints.projects import projects_bp
 from app.blueprints.projects.forms import ProjectCreateForm, SaveTemplateForm
 from app.models import Project, ProjectTemplate, User
 from app.models.governance import AuditLog
+from datetime import date, timedelta
 from app.services.task_service import (
     TaskServiceError,
     create_project,
@@ -163,13 +164,14 @@ def board(project_id: int):
         members=members,
         templates=templates,
         template_form=template_form,
-        expired_pending_ids=expired_pending_ids,
         task_filter=task_filter,
         declined_count=declined_count,
+        expired_pending_ids=expired_pending_ids,
         escalated_subtasks=escalated_subtasks,
         has_pending_delete_request=has_pending_delete_request,
+        today=date.today(),
+        timedelta=timedelta,
     )
-
 
 @projects_bp.post("/<int:project_id>/save-template")
 @role_required("super_admin", "project_lead")

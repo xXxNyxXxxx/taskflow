@@ -1,6 +1,6 @@
 from flask import flash, redirect, render_template, request, url_for
 from flask_login import current_user
-
+from sqlalchemy.orm import joinedload
 from app.blueprints.admin import admin_bp
 from app.blueprints.admin.forms import GenerateInviteForm, WorkspaceSettingsForm
 from app.models import InviteCode
@@ -153,6 +153,7 @@ from app.services.governance_service import (
     soft_remove_member,
     transfer_project_lead,
     unarchive_project,
+    update_member_role,
 )
 
 
@@ -171,8 +172,14 @@ def governance():
         .all()
     )
     action_filter = request.args.get("action", "").strip() or None
-    logs = query_audit_logs(organization_id=org.id, action=action_filter, limit=100)
-
+    logs = (
+        AuditLog.query.options(joinedload(AuditLog.actor))
+        .filter_by(organization_id=org.id)
+        .filter(AuditLog.action == action_filter if action_filter else True)
+        .order_by(AuditLog.created_at.desc())
+        .limit(100)
+        .all()
+    )
 
     pending_deletions = (
     AuditLog.query.filter(
@@ -189,6 +196,7 @@ def governance():
         members=members,
         projects=projects,
         logs=logs,
+        pending_deletions=pending_deletions,
         action_filter=action_filter,
     )
 
@@ -246,18 +254,6 @@ def deactivate_member(user_id: int):
         flash(str(exc), "danger")
 
     return redirect(url_for("admin.governance"))
-
-
-from app.services.governance_service import (
-    GovernanceServiceError,
-    archive_project,
-    delete_empty_project,
-    query_audit_logs,
-    soft_remove_member,
-    transfer_project_lead,
-    update_member_role,
-)
-
 
 @admin_bp.post("/governance/projects/<int:project_id>/delete")
 @role_required("super_admin")
