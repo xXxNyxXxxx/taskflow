@@ -260,7 +260,7 @@
           <div style="font-size: 0.85rem;">
             <strong style="text-transform: capitalize;">{{ inv.assigned_role.replace('_', ' ') }}</strong>
             <span style="color: var(--text-secondary);">
-              — Used {{ inv.use_count }}/{{ inv.max_uses }} · Expires {{ inv.expires_at.strftime('%Y-%m-%d %H:%M UTC') }}
+              - Used {{ inv.use_count }}/{{ inv.max_uses }} · Expires {{ inv.expires_at.strftime('%Y-%m-%d %H:%M UTC') }}
             </span>
           </div>
           <form method="POST" action="{{ url_for('admin.revoke_invite', invite_id=inv.id) }}">

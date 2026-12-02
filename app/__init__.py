@@ -1,7 +1,7 @@
 import os
 import re
 import sqlite3
-from flask import Flask, flash, redirect, url_for
+from flask import Flask, app, flash, redirect, url_for
 from flask_login import current_user, logout_user
 from sqlalchemy import event
 from sqlalchemy.engine import Engine
@@ -9,7 +9,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 
 
 from config import CONFIG_MAP
-from app.extensions import csrf, db, limiter, login_manager, migrate
+from app.extensions import csrf, db, limiter, login_manager, migrate, limiter
 
 # Curated low-arousal accent map (ADHD/OCD-safe: zero neon, WCAG-checked)
 THEME_ACCENT_PRESETS = {
@@ -129,12 +129,15 @@ def create_app(config_name: str | None = None) -> Flask:
     from app.blueprints.board import board_bp
     from app.blueprints.projects import projects_bp
     from app.blueprints.calendar import calendar_bp
+    from app.blueprints.portal import portal_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(projects_bp)
     app.register_blueprint(board_bp)
     app.register_blueprint(calendar_bp)
+    limiter.limit("30 per minute")(portal_bp)
+    app.register_blueprint(portal_bp)
 
     @app.get("/health")
     def health_check():

@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>{{ portal.project_title }} · Client Progress Portal · {{ portal.brand_name }}</title>
+
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("taskflow-portal-theme");
+        var theme = (saved === "light" || saved === "dark") ? saved : "light";
+        document.documentElement.setAttribute("data-theme", theme);
+      } catch (e) {
+        document.documentElement.setAttribute("data-theme", "light");
+      }
+    })();
+  </script>
+
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css') }}" />
+  <style>
+    :root {
+      --accent-primary: {{ portal.accent_hex }};
+    }
+    .tf-portal-wrap {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 1.5rem 1.25rem 3rem;
+    }
+    .tf-progress-track {
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background-color: var(--bg-sidebar);
+      border: 1px solid var(--border-subtle);
+      overflow: hidden;
+    }
+    .tf-progress-fill {
+      height: 100%;
+      background-color: var(--accent-primary);
+      transition: width 0.25s ease;
+    }
+  </style>
+</head>
+<body>
+  <div class="tf-portal-wrap">
+    <!-- Top White-Label Client Header -->
+    <header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem; padding-bottom: 1rem; margin-bottom: 1.25rem; border-bottom: 1px solid var(--border-subtle);">
+      <div style="display: flex; align-items: center; gap: 0.65rem;">
+        {% if portal.logo_url %}
+          <img src="{{ portal.logo_url }}" alt="{{ portal.brand_name }} logo" class="tf-brand-logo" />
+        {% else %}
+          <span class="tf-brand-monogram" aria-hidden="true">{{ portal.brand_name[:1]|upper }}</span>
+        {% endif %}
+        <div>
+          <div style="font-weight: 600; font-size: 0.95rem;">{{ portal.brand_name }}</div>
+          <div style="font-size: 0.76rem; color: var(--text-secondary);">Client Progress Portal · Read-Only</div>
+        </div>
+      </div>
+
+      <div style="display: flex; align-items: center; gap: 0.5rem;">
+        <span class="tf-pill" style="text-transform: capitalize;">Status: {{ portal.project_status }}</span>
+        <button type="button" id="tf-portal-theme-btn" class="tf-btn" style="font-size: 0.78rem;">Theme</button>
+      </div>
+    </header>
+
+    <!-- Project Overview & Progress Bar -->
+    <section class="tf-card" style="margin-bottom: 1.25rem;">
+      <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 0.75rem; margin-bottom: 0.65rem;">
+        <div>
+          <h1 style="margin: 0; font-size: 1.25rem; font-weight: 600;">{{ portal.project_title }}</h1>
+          {% if portal.project_description %}
+            <p style="margin: 0.35rem 0 0; font-size: 0.88rem; color: var(--text-secondary);">
+              {{ portal.project_description }}
+            </p>
+          {% endif %}
+        </div>
+
+        <div style="text-align: right; font-size: 0.8rem; color: var(--text-secondary);">
+          <div>Target Completion: <strong style="color: var(--text-primary);">{{ portal.est_completion_date.strftime('%Y-%m-%d') }}</strong></div>
+          <div>Project Lead: <strong style="color: var(--text-primary);">{{ portal.lead_name }}</strong></div>
+        </div>
+      </div>
+
+      <div style="display: flex; justify-content: space-between; font-size: 0.82rem; margin-bottom: 0.35rem;">
+        <span>Overall Deliverable Completion</span>
+        <strong>{{ portal.completed_deliverables }} / {{ portal.total_deliverables }} ({{ portal.progress_pct }}%)</strong>
+      </div>
+      <div class="tf-progress-track" role="progressbar" aria-valuenow="{{ portal.progress_pct }}" aria-valuemin="0" aria-valuemax="100">
+        <div class="tf-progress-fill" style="width: {{ portal.progress_pct }}%;"></div>
+      </div>
+
+      <!-- 4-Stage Summary Pills -->
+      <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.85rem;">
+        <span class="tf-pill">{{ portal.column_labels.todo }}: {{ portal.status_counts.todo }}</span>
+        <span class="tf-pill tf-pill-progress">{{ portal.column_labels.in_progress }}: {{ portal.status_counts.in_progress }}</span>
+        <span class="tf-pill tf-pill-pending">{{ portal.column_labels.review }}: {{ portal.status_counts.review }}</span>
+        <span class="tf-pill tf-pill-done">{{ portal.column_labels.done }}: {{ portal.status_counts.done }}</span>
+      </div>
+    </section>
+
+    <!-- Client Action Items (Surfaces ONLY open 'client_blocked' hurdles) -->
+    {% if portal.client_action_items %}
+      <section class="tf-card" style="margin-bottom: 1.25rem; border-left: 3px solid var(--status-urgent);">
+        <div style="font-weight: 600; font-size: 0.92rem; margin-bottom: 0.45rem;">
+          Awaiting Client Input or Assets ({{ portal.client_action_items|length }})
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 0.45rem;">
+          {% for item in portal.client_action_items %}
+            <div style="padding: 0.5rem 0.65rem; border-radius: var(--radius-sm); background-color: var(--status-urgent-bg); font-size: 0.82rem;">
+              <strong>{{ item.deliverable_title }}</strong>
+              <span style="color: var(--text-secondary);"> · Due {{ item.due_date.strftime('%Y-%m-%d') }}</span>
+              <div style="margin-top: 0.2rem;">{{ item.reason }}</div>
+            </div>
+          {% endfor %}
+        </div>
+      </section>
+    {% endif %}
+
+    <!-- Deliverables Roadmap -->
+    <section class="tf-card">
+      <div style="font-weight: 600; font-size: 0.95rem; margin-bottom: 0.75rem;">
+        Deliverables &amp; Milestones ({{ portal.deliverables|length }})
+      </div>
+
+      {% if portal.deliverables %}
+        <div style="display: flex; flex-direction: column; gap: 0.55rem;">
+          {% for item in portal.deliverables %}
+            <div style="padding: 0.65rem 0.8rem; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); background-color: var(--bg-main); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem;">
+              <div>
+                <div style="font-weight: 600; font-size: 0.9rem;">{{ item.title }}</div>
+                <div style="font-size: 0.78rem; color: var(--text-secondary); margin-top: 0.2rem;">
+                  Target Date: <strong style="color: var(--text-primary);">{{ item.due_date.strftime('%Y-%m-%d') }}</strong>
+                  {% if item.subtasks_total > 0 %}
+                    · Sub-steps: {{ item.subtasks_done }}/{{ item.subtasks_total }} completed
+                  {% endif %}
+                </div>
+                {% for blocker_msg in item.client_blockers %}
+                  <div style="margin-top: 0.35rem; font-size: 0.76rem; color: var(--status-urgent);">
+                    Waiting on client: {{ blocker_msg }}
+                  </div>
+                {% endfor %}
+              </div>
+
+              <div style="display: flex; align-items: center; gap: 0.4rem;">
+                <span class="tf-pill" style="text-transform: capitalize;">{{ item.priority }}</span>
+                <span class="tf-pill {% if item.board_status == 'done' %}tf-pill-done{% elif item.board_status == 'in_progress' %}tf-pill-progress{% elif item.board_status == 'review' %}tf-pill-pending{% endif %}">
+                  {{ item.status_label }}
+                </span>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div style="font-size: 0.84rem; color: var(--text-secondary);">No deliverables scheduled yet.</div>
+      {% endif %}
+    </section>
+
+    <footer style="margin-top: 1.5rem; text-align: center; font-size: 0.75rem; color: var(--text-secondary);">
+      Read-only stakeholder view · Powered by {{ portal.brand_name }}
+      {% if portal.expires_at %}
+        · Link expires {{ portal.expires_at.strftime('%Y-%m-%d') }}
+      {% endif %}
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      var btn = document.getElementById("tf-portal-theme-btn");
+      if (btn) {
+        btn.addEventListener("click", function () {
+          var next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+          document.documentElement.setAttribute("data-theme", next);
+          try { localStorage.setItem("taskflow-portal-theme", next); } catch (e) {}
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

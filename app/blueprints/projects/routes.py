@@ -1,9 +1,9 @@
-from flask import flash, redirect, render_template, request, url_for
+from flask import flash, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required
 
 from app.blueprints.projects import projects_bp
 from app.blueprints.projects.forms import ProjectCreateForm, SaveTemplateForm
-from app.models import Project, ProjectTemplate, User
+from app.models import Project, ProjectTemplate, User, project
 from app.models.governance import AuditLog
 from datetime import date, timedelta
 from app.services.task_service import (
@@ -14,6 +14,14 @@ from app.services.task_service import (
     is_pending_sla_expired,
     save_project_as_template,
 )
+
+from app.services.share_service import (
+    ShareServiceError,
+    create_project_share_link,
+    get_active_project_share_link,
+    revoke_project_share_link,
+)
+
 from app.utils.decorators import role_required
 
 
@@ -93,6 +101,9 @@ def board(project_id: int):
         flash(str(exc), "warning")
         return redirect(url_for("projects.index"))
 
+    active_share_link = get_active_project_share_link(project.id, current_user.organization_id)
+    fresh_share_url = session.pop(f"fresh_share_url_{project.id}", None)
+
     settings = org.settings
     sla_hours = settings.pending_sla_hours if settings else 48
 
@@ -171,6 +182,8 @@ def board(project_id: int):
         has_pending_delete_request=has_pending_delete_request,
         today=date.today(),
         timedelta=timedelta,
+        active_share_link=active_share_link,
+        fresh_share_url=fresh_share_url
     )
 
 @projects_bp.post("/<int:project_id>/save-template")
@@ -261,5 +274,35 @@ def request_delete(project_id: int):
         request_project_deletion(project_id=project_id, actor=current_user, reason=reason)
         flash("Deletion request submitted to your workspace Super Admin.", "info")
     except GovernanceServiceError as exc:
+        flash(str(exc), "danger")
+    return redirect(url_for("projects.board", project_id=project_id))
+
+
+@projects_bp.post("/<int:project_id>/share/create")
+@login_required
+def create_share_link(project_id: int):
+    expires_days = request.form.get("expires_in_days", type=int)
+    try:
+        _, raw_token = create_project_share_link(
+            project_id=project_id,
+            actor=current_user,
+            expires_in_days=expires_days if expires_days else None,
+        )
+        session[f"fresh_share_url_{project_id}"] = url_for(
+            "portal.view", raw_token=raw_token, _external=True
+        )
+        flash("Client preview link generated. Copy it now—it is shown only once.", "success")
+    except ShareServiceError as exc:
+        flash(str(exc), "danger")
+    return redirect(url_for("projects.board", project_id=project_id))
+
+
+@projects_bp.post("/<int:project_id>/share/revoke")
+@login_required
+def revoke_share_link(project_id: int):
+    try:
+        revoke_project_share_link(project_id=project_id, actor=current_user)
+        flash("Client preview link revoked.", "info")
+    except ShareServiceError as exc:
         flash(str(exc), "danger")
     return redirect(url_for("projects.board", project_id=project_id))

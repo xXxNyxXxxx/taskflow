@@ -165,7 +165,7 @@
         <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.45rem 0.6rem; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); background-color: var(--bg-main); font-size: 0.8rem;">
           <div>
             <strong>{{ esc.title }}</strong>
-            <span style="color: var(--text-secondary);"> (under <em>{{ esc.parent_task.title }}</em>) — "{{ esc.blocker_reason }}"</span>
+            <span style="color: var(--text-secondary);"> (under <em>{{ esc.parent_task.title }}</em>) "{{ esc.blocker_reason }}"</span>
           </div>
           <form method="POST" action="{{ url_for('board.reassign', task_id=esc.id) }}" style="display: flex; align-items: center; gap: 0.35rem;">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
@@ -186,10 +186,11 @@
   </div>
 {% endif %}
 
-<!-- Collapsible Project Controls -->
+<!-- Project Toolbar: Task Creation, Templates, Client Portal & Lifecycle Controls -->
 <div class="tf-board-toolbar">
   <div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.5rem;">
     {% if is_lead_or_admin and not is_archived %}
+      <!-- Create Top-Level Deliverable -->
       <details class="tf-card" style="padding: 0.55rem 0.85rem;">
         <summary style="margin: 0; font-weight: 600; font-size: 0.84rem;">+ New Top-Level Task</summary>
         <form method="POST" action="{{ url_for('board.create', project_id=project.id) }}" style="margin-top: 0.75rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.6rem; min-width: 320px;">
@@ -213,6 +214,7 @@
         </form>
       </details>
 
+      <!-- Apply or Save Project Templates -->
       <details class="tf-card" style="padding: 0.55rem 0.85rem;">
         <summary style="margin: 0; font-weight: 600; font-size: 0.84rem;">Templates</summary>
         <div style="margin-top: 0.75rem; display: flex; flex-direction: column; gap: 0.75rem; min-width: 280px;">
@@ -236,6 +238,51 @@
         </div>
       </details>
 
+      <!-- Read-Only Client Share Link Controls (Phase 5) -->
+      {% if current_user.organization.settings and current_user.organization.settings.allow_client_share_links %}
+        <details class="tf-card" style="padding: 0.55rem 0.85rem;" {% if fresh_share_url %}open{% endif %}>
+          <summary style="margin: 0; font-weight: 600; font-size: 0.84rem;">Client Portal</summary>
+          <div style="margin-top: 0.75rem; display: flex; flex-direction: column; gap: 0.6rem; min-width: 290px;">
+            {% if fresh_share_url %}
+              <div style="padding: 0.45rem 0.55rem; border-radius: var(--radius-sm); background-color: var(--bg-main); border: 1px solid var(--accent-primary); font-family: monospace; font-size: 0.74rem; word-break: break-all;">
+                {{ fresh_share_url }}
+              </div>
+            {% elif active_share_link %}
+              <div style="font-size: 0.76rem; color: var(--accent-primary);">
+                Active read-only link live{% if active_share_link.expires_at %} (expires {{ active_share_link.expires_at.strftime('%Y-%m-%d') }}){% endif %}.
+              </div>
+            {% else %}
+              <div style="font-size: 0.76rem; color: var(--text-secondary);">
+                Generate a read-only stakeholder link (redacts internal comments &amp; hurdles).
+              </div>
+            {% endif %}
+
+            <form method="POST" action="{{ url_for('projects.create_share_link', project_id=project.id) }}" style="display: flex; gap: 0.4rem;">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+              <select name="expires_in_days" class="tf-mini-select">
+                <option value="7">Expires in 7 days</option>
+                <option value="30" selected>Expires in 30 days</option>
+                <option value="90">Expires in 90 days</option>
+                <option value="">No expiration</option>
+              </select>
+              <button type="submit" class="tf-btn tf-btn-primary" style="white-space: nowrap;">
+                {% if active_share_link %}Rotate Link{% else %}Create Link{% endif %}
+              </button>
+            </form>
+
+            {% if active_share_link %}
+              <form method="POST" action="{{ url_for('projects.revoke_share_link', project_id=project.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                <button type="submit" class="tf-btn" style="width: 100%; justify-content: center; font-size: 0.76rem;">
+                  Revoke Active Link
+                </button>
+              </form>
+            {% endif %}
+          </div>
+        </details>
+      {% endif %}
+
+      <!-- Archive or Request Project Deletion -->
       <details class="tf-card" style="padding: 0.55rem 0.85rem;">
         <summary style="margin: 0; font-weight: 600; font-size: 0.84rem;">Archive / Delete</summary>
         <div style="margin-top: 0.75rem; display: flex; flex-direction: column; gap: 0.75rem; min-width: 280px;">
@@ -250,7 +297,7 @@
             <form method="POST" action="{{ url_for('admin.purge_project', project_id=project.id) }}" style="display: flex; flex-direction: column; gap: 0.35rem; padding-top: 0.5rem; border-top: 1px solid var(--border-subtle);">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
               <span style="font-size: 0.76rem; color: var(--status-urgent);">
-                {% if has_pending_delete_request %}Lead Requested Deletion Approve &amp; Purge{% else %}Permanent Purge (only if empty &amp; unused){% endif %}
+                {% if has_pending_delete_request %}Lead Requested Deletion · Approve &amp; Purge{% else %}Permanent Purge (only if empty &amp; unused){% endif %}
               </span>
               <input type="text" name="reason" class="tf-mini-input" placeholder="Deletion confirmation reason (min 5 chars)..." minlength="5" required />
               <button type="submit" class="tf-btn" style="justify-content: center;">Approve &amp; Delete Project</button>

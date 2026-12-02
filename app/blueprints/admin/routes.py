@@ -124,7 +124,7 @@ def create_invite():
                 max_uses=invite_form.max_uses.data,
             )
             flash(
-                f"Invite created ({invite_form.assigned_role.data}). Copy token now—it will not be shown again: {raw_token}",
+                f"Invite created ({invite_form.assigned_role.data}). Copy token now it will not be shown again: {raw_token}",
                 "success",
             )
         except TenantServiceError as exc:
