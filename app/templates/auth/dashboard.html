@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Overview {{ brand_name }}{% endblock %}
+{% block title %}Overview · {{ brand_name }}{% endblock %}
 
 {% block page_header %}
 <div style="display: flex; align-items: center; gap: 0.65rem;">
@@ -9,10 +9,11 @@
 {% endblock %}
 
 {% block content %}
-<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; margin-bottom: 1.25rem;">
+<!-- Top KPI Summary Cards -->
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 1rem; margin-bottom: 1.25rem;">
   <div class="tf-card">
     <div style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 0.25rem;">Active Role</div>
-    <div style="font-size: 1.15rem; font-weight: 600; text-transform: capitalize;">
+    <div style="font-size: 1.1rem; font-weight: 600; text-transform: capitalize;">
       {{ current_user.role.replace('_', ' ') }}
     </div>
   </div>
@@ -29,25 +30,166 @@
   </div>
 
   <div class="tf-card">
-    <div style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 0.25rem;">Assignment Mode</div>
-    <div style="font-size: 1.05rem; font-weight: 500; text-transform: capitalize;">
-      {{ org.settings.acceptance_mode if org.settings else 'strict' }} Handshake
+    <div style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 0.25rem;">Open Deliverables</div>
+    <div style="font-size: 1.15rem; font-weight: 600;">
+      {{ digest.open_tasks_count }}
+      <span style="font-size: 0.78rem; font-weight: 400; color: var(--text-secondary);">
+        across {{ digest.active_projects_count }} active project(s)
+      </span>
     </div>
   </div>
 
   <div class="tf-card">
-    <div style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 0.25rem;">Active Projects</div>
-    <div style="font-size: 1.15rem; font-weight: 600;">{{ org.projects|length }}</div>
+    <div style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 0.25rem;">Needs Attention</div>
+    <div style="font-size: 1.15rem; font-weight: 600; color: {% if digest.attention_count > 0 %}var(--status-urgent){% else %}var(--text-primary){% endif %};">
+      {{ digest.attention_count }}
+      <span style="font-size: 0.78rem; font-weight: 400; color: var(--text-secondary);">
+        overdue / SLA / blocked
+      </span>
+    </div>
   </div>
 </div>
 
-<div class="tf-card">
-  <h2 style="margin: 0 0 0.5rem; font-size: 1rem; font-weight: 600;">Welcome, {{ current_user.full_name }}</h2>
-  <p style="margin: 0; font-size: 0.9rem; color: var(--text-secondary);">
-    Your workspace is tenant-isolated under <strong>{{ org.name }}</strong>.
-    {% if current_user.is_super_admin %}
-      As a Super Admin, you can configure White-Label Branding, team invite codes, and workflow toggles in Workspace Settings.
+<!-- Dismissible Daily Digest Banner -->
+{% if digest.mode != 'off' and not seen_today %}
+  <div class="tf-card" style="margin-bottom: 1.25rem; border-left: 3px solid var(--accent-primary); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem;">
+    <div>
+      <div style="font-weight: 600; font-size: 0.92rem;">
+        Daily Workspace Pulse · {{ digest.today.strftime('%B %d, %Y') }}
+      </div>
+      <div style="font-size: 0.82rem; color: var(--text-secondary); margin-top: 0.2rem;">
+        <strong>{{ digest.overdue_tasks|length }}</strong> overdue ·
+        <strong>{{ digest.due_soon_tasks|length }}</strong> due within 48h ·
+        <strong>{{ digest.stale_pending_tasks|length }}</strong> stale pending SLA ·
+        <strong>{{ digest.open_blockers|length }}</strong> open blocker(s) ·
+        <strong>{{ digest.recent_completed|length }}</strong> completed in the last 24h.
+      </div>
+    </div>
+    <form method="POST" action="{{ url_for('auth.acknowledge_digest') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <button type="submit" class="tf-btn" style="font-size: 0.8rem;">Mark Reviewed</button>
+    </form>
+  </div>
+{% endif %}
+
+<!-- Operational Digest Buckets -->
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 1rem; margin-bottom: 1.25rem;">
+  <!-- Overdue & Due Soon -->
+  <div class="tf-card">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.6rem;">
+      <strong style="font-size: 0.9rem;">Deadline Risks</strong>
+      <a href="{{ url_for('calendar.index') }}" style="font-size: 0.78rem; color: var(--accent-primary); text-decoration: none;">Open Calendar →</a>
+    </div>
+
+    {% if digest.overdue_tasks or digest.due_soon_tasks %}
+      <div style="display: flex; flex-direction: column; gap: 0.4rem;">
+        {% for t in digest.overdue_tasks[:5] %}
+          <a href="{{ url_for('projects.board', project_id=t.project_id) }}" style="padding: 0.45rem 0.6rem; border-radius: var(--radius-sm); background-color: var(--status-urgent-bg); text-decoration: none; color: var(--text-primary); font-size: 0.8rem;">
+            <div style="display: flex; justify-content: space-between; gap: 0.4rem;">
+              <strong>{{ t.title }}</strong>
+              <span class="tf-pill tf-pill-urgent">Overdue</span>
+            </div>
+            <div style="font-size: 0.74rem; color: var(--text-secondary);">
+              Due {{ t.due_date.strftime('%Y-%m-%d') }} · {{ t.project.title }}{% if t.assignee %} · {{ t.assignee.full_name }}{% endif %}
+            </div>
+          </a>
+        {% endfor %}
+
+        {% for t in digest.due_soon_tasks[:5] %}
+          <a href="{{ url_for('projects.board', project_id=t.project_id) }}" style="padding: 0.45rem 0.6rem; border-radius: var(--radius-sm); border: 1px solid var(--border-subtle); background-color: var(--bg-main); text-decoration: none; color: var(--text-primary); font-size: 0.8rem;">
+            <div style="display: flex; justify-content: space-between; gap: 0.4rem;">
+              <strong>{{ t.title }}</strong>
+              <span class="tf-pill tf-pill-progress">Due Soon</span>
+            </div>
+            <div style="font-size: 0.74rem; color: var(--text-secondary);">
+              Due {{ t.due_date.strftime('%Y-%m-%d') }} · {{ t.project.title }}{% if t.assignee %} · {{ t.assignee.full_name }}{% endif %}
+            </div>
+          </a>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div style="font-size: 0.82rem; color: var(--text-secondary);">No overdue or 48h at-risk deliverables.</div>
     {% endif %}
-  </p>
+  </div>
+
+  <!-- Open Blockers & Stale Pending SLAs -->
+  <div class="tf-card">
+    <div style="font-weight: 600; font-size: 0.9rem; margin-bottom: 0.6rem;">
+      Active Blockers &amp; Pending SLAs
+    </div>
+
+    {% if digest.open_blockers or digest.stale_pending_tasks %}
+      <div style="display: flex; flex-direction: column; gap: 0.4rem;">
+        {% for b in digest.open_blockers[:5] %}
+          <a href="{{ url_for('projects.board', project_id=b.task.project_id) }}" style="padding: 0.45rem 0.6rem; border-radius: var(--radius-sm); background-color: var(--status-urgent-bg); text-decoration: none; color: var(--text-primary); font-size: 0.8rem;">
+            <div>
+              <strong>{{ b.task.title }}</strong>
+              <span style="font-size: 0.72rem; color: var(--text-secondary);">· {{ b.blocker_type.replace('_', ' ')|title }}</span>
+            </div>
+            <div style="font-size: 0.74rem; color: var(--text-secondary);">
+              {{ b.reason }} (by {{ b.raised_by.full_name }})
+            </div>
+          </a>
+        {% endfor %}
+
+        {% for t in digest.stale_pending_tasks[:5] %}
+          <a href="{{ url_for('projects.board', project_id=t.project_id) }}" style="padding: 0.45rem 0.6rem; border-radius: var(--radius-sm); border: 1px dashed var(--border-subtle); background-color: var(--bg-main); text-decoration: none; color: var(--text-primary); font-size: 0.8rem;">
+            <div>
+              <strong>{{ t.title }}</strong>
+              <span class="tf-pill tf-pill-pending">SLA Overdue</span>
+            </div>
+            <div style="font-size: 0.74rem; color: var(--text-secondary);">
+              Awaiting confirmation from {{ t.assignee.full_name if t.assignee else 'Assignee' }} · {{ t.project.title }}
+            </div>
+          </a>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div style="font-size: 0.82rem; color: var(--text-secondary);">Zero active blockers or overdue acceptance SLAs.</div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Recognition Standings & Recent Completions -->
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 1rem;">
+  {% if digest.recognition.enabled %}
+    <div class="tf-card">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.6rem;">
+        <strong style="font-size: 0.9rem;">Team Recognition Standings</strong>
+        <span class="tf-pill" style="text-transform: capitalize;">{{ digest.recognition.cadence }}</span>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 0.4rem;">
+        {% for row in digest.recognition.standings %}
+          <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.4rem 0.55rem; border-radius: var(--radius-sm); background-color: var(--bg-main); border: 1px solid var(--border-subtle); font-size: 0.8rem;">
+            <div>
+              <strong>{{ row.full_name }}</strong>
+              <span class="tf-pill" style="margin-left: 0.35rem; text-transform: capitalize; font-size: 0.68rem;">{{ row.current_tier }}</span>
+            </div>
+            <div style="font-weight: 600;">{{ row.points }} pts</div>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  {% endif %}
+
+  <div class="tf-card">
+    <div style="font-weight: 600; font-size: 0.9rem; margin-bottom: 0.6rem;">
+      Completed in Last 24 Hours ({{ digest.recent_completed|length }})
+    </div>
+    {% if digest.recent_completed %}
+      <div style="display: flex; flex-direction: column; gap: 0.4rem;">
+        {% for t in digest.recent_completed %}
+          <div style="padding: 0.4rem 0.55rem; border-radius: var(--radius-sm); background-color: var(--bg-main); border: 1px solid var(--border-subtle); font-size: 0.8rem;">
+            <strong>{{ t.title }}</strong>
+            <div style="font-size: 0.74rem; color: var(--text-secondary);">
+              {{ t.project.title }}{% if t.assignee %} · Completed by {{ t.assignee.full_name }}{% endif %}
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div style="font-size: 0.82rem; color: var(--text-secondary);">No tasks completed in the last 24 hours.</div>
+    {% endif %}
+  </div>
 </div>
 {% endblock %}

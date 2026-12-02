@@ -128,11 +128,13 @@ def create_app(config_name: str | None = None) -> Flask:
     from app.blueprints.auth import auth_bp
     from app.blueprints.board import board_bp
     from app.blueprints.projects import projects_bp
+    from app.blueprints.calendar import calendar_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(projects_bp)
     app.register_blueprint(board_bp)
+    app.register_blueprint(calendar_bp)
 
     @app.get("/health")
     def health_check():

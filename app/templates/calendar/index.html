@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+{% block title %}Schedule &amp; Calendar · {{ brand_name }}{% endblock %}
+
+{% block extra_head %}
+<style>
+  .tf-cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(110px, 1fr));
+    gap: 0.4rem;
+    overflow-x: auto;
+  }
+  .tf-cal-dow {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    text-align: center;
+    padding: 0.3rem 0;
+  }
+  .tf-cal-cell {
+    min-height: 96px;
+    padding: 0.45rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-subtle);
+    background-color: var(--bg-card);
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+  .tf-cal-cell.is-outside {
+    background-color: var(--bg-sidebar);
+    opacity: 0.6;
+  }
+  .tf-cal-cell.is-today {
+    border-color: var(--accent-primary);
+    box-shadow: inset 0 0 0 1px var(--accent-primary);
+  }
+  .tf-cal-event {
+    display: block;
+    padding: 0.2rem 0.4rem;
+    border-radius: var(--radius-sm);
+    background-color: var(--accent-primary-tint);
+    color: var(--text-primary);
+    text-decoration: none;
+    font-size: 0.72rem;
+    line-height: 1.25;
+    border-left: 2px solid var(--accent-primary);
+  }
+  .tf-cal-event.is-blocked {
+    background-color: var(--status-urgent-bg);
+    border-left-color: var(--status-urgent);
+  }
+</style>
+{% endblock %}
+
+{% block page_header %}
+<div style="display: flex; align-items: center; gap: 0.65rem;">
+  <h1 style="margin: 0; font-size: 1.05rem; font-weight: 600;">Schedule &amp; Calendar</h1>
+  <span class="tf-pill">{{ schedule.month_label }}</span>
+</div>
+{% endblock %}
+
+{% block content %}
+<!-- Private ICS Subscription Card -->
+<div class="tf-card" style="margin-bottom: 1rem; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem;">
+  <div style="max-width: 640px;">
+    <div style="font-weight: 600; font-size: 0.9rem;">Private Calendar Subscription (.ics)</div>
+    <div style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.2rem;">
+      Sync your active TaskFlow deadlines into Google Calendar, Apple Calendar, or Outlook. Rotating generates a fresh secret link and revokes any previous URL.
+    </div>
+    {% if fresh_ics_url %}
+      <div style="margin-top: 0.5rem; padding: 0.45rem 0.6rem; border-radius: var(--radius-sm); background-color: var(--bg-main); border: 1px solid var(--accent-primary); font-family: monospace; font-size: 0.76rem; word-break: break-all;">
+        {{ fresh_ics_url }}
+      </div>
+    {% elif schedule.has_ics_token %}
+      <div style="margin-top: 0.35rem; font-size: 0.76rem; color: var(--accent-primary);">
+        Active feed link configured (SHA-256 protected). Rotate below if you need a new URL.
+      </div>
+    {% endif %}
+  </div>
+
+  <form method="POST" action="{{ url_for('calendar.rotate_token') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+    <button type="submit" class="tf-btn tf-btn-primary">
+      {% if schedule.has_ics_token %}Rotate Feed Link{% else %}Generate Feed Link{% endif %}
+    </button>
+  </form>
+</div>
+
+<!-- Month Navigation & Calendar Grid -->
+<div class="tf-card" style="margin-bottom: 1rem;">
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+    <a href="{{ url_for('calendar.index', year=schedule.prev_year, month=schedule.prev_month) }}" class="tf-btn" style="font-size: 0.8rem;">
+      ← Previous
+    </a>
+    <strong>{{ schedule.month_label }}</strong>
+    <div style="display: flex; gap: 0.4rem;">
+      <a href="{{ url_for('calendar.index') }}" class="tf-btn" style="font-size: 0.8rem;">Today</a>
+      <a href="{{ url_for('calendar.index', year=schedule.next_year, month=schedule.next_month) }}" class="tf-btn" style="font-size: 0.8rem;">
+        Next →
+      </a>
+    </div>
+  </div>
+
+  <div class="tf-cal-grid">
+    {% for dow in ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] %}
+      <div class="tf-cal-dow">{{ dow }}</div>
+    {% endfor %}
+
+    {% for week in schedule.weeks %}
+      {% for cell in week %}
+        <div class="tf-cal-cell {% if not cell.in_month %}is-outside{% endif %} {% if cell.is_today %}is-today{% endif %}">
+          <div style="font-size: 0.76rem; font-weight: {% if cell.is_today %}700{% else %}500{% endif %}; color: var(--text-secondary);">
+            {{ cell.date.day }}
+          </div>
+          {% for t in cell.tasks %}
+            <a href="{{ url_for('projects.board', project_id=t.project_id) }}" class="tf-cal-event {% if t.is_blocked %}is-blocked{% endif %}" title="{{ t.project.title }} · {{ t.title }}">
+              {% if t.parent_task_id %}↳ {% endif %}{{ t.title }}
+            </a>
+          {% endfor %}
+        </div>
+      {% endfor %}
+    {% endfor %}
+  </div>
+</div>
+
+<!-- Overdue & Upcoming 14-Day Agenda -->
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 1rem;">
+  <div class="tf-card">
+    <div style="font-weight: 600; font-size: 0.9rem; margin-bottom: 0.55rem;">
+      Overdue Deliverables ({{ schedule.overdue_tasks|length }})
+    </div>
+    {% if schedule.overdue_tasks %}
+      <div style="display: flex; flex-direction: column; gap: 0.4rem;">
+        {% for t in schedule.overdue_tasks %}
+          <a href="{{ url_for('projects.board', project_id=t.project_id) }}" style="padding: 0.45rem 0.6rem; border-radius: var(--radius-sm); border: 1px solid var(--border-subtle); background-color: var(--status-urgent-bg); text-decoration: none; color: var(--text-primary); font-size: 0.8rem;">
+            <strong>{{ t.title }}</strong>
+            <div style="font-size: 0.74rem; color: var(--text-secondary);">
+              Due {{ t.due_date.strftime('%Y-%m-%d') }} · {{ t.project.title }}{% if t.assignee %} · {{ t.assignee.full_name }}{% endif %}
+            </div>
+          </a>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div style="font-size: 0.8rem; color: var(--text-secondary);">Zero overdue items.</div>
+    {% endif %}
+  </div>
+
+  <div class="tf-card">
+    <div style="font-weight: 600; font-size: 0.9rem; margin-bottom: 0.55rem;">
+      Next 14 Days ({{ schedule.upcoming_tasks|length }})
+    </div>
+    {% if schedule.upcoming_tasks %}
+      <div style="display: flex; flex-direction: column; gap: 0.4rem;">
+        {% for t in schedule.upcoming_tasks %}
+          <a href="{{ url_for('projects.board', project_id=t.project_id) }}" style="padding: 0.45rem 0.6rem; border-radius: var(--radius-sm); border: 1px solid var(--border-subtle); background-color: var(--bg-main); text-decoration: none; color: var(--text-primary); font-size: 0.8rem;">
+            <strong>{{ t.title }}</strong>
+            <div style="font-size: 0.74rem; color: var(--text-secondary);">
+              Due {{ t.due_date.strftime('%Y-%m-%d') }} · {{ t.project.title }}{% if t.assignee %} · {{ t.assignee.full_name }}{% endif %}
+            </div>
+          </a>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div style="font-size: 0.8rem; color: var(--text-secondary);">No upcoming deadlines in the next 14 days.</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

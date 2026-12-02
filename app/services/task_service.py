@@ -627,6 +627,9 @@ def move_task_status(
     if new_status == "done":
         if task.completed_at is None:
             task.completed_at = utc_now()
+        from app.services.recognition_service import award_task_points
+
+        award_task_points(task=task, commit=False)
     else:
         task.completed_at = None
 

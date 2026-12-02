@@ -310,3 +310,41 @@ def register_cli_commands(app: Flask) -> None:
         click.echo("  Password for all users:    TaskFlowDev123!")
         click.echo(f"  Tenant A Invite Code:      {raw_invite_a}")
         click.echo(f"  Tenant A Share Token:      {raw_share_token}")
+
+    @app.cli.command("send-digest")
+    @click.option("--org-slug", default=None, help="Optional single organization slug to target.")
+   
+    def send_digest_command(org_slug: str | None):
+        """Generates daily operational digests for active organizations."""
+        from app.services.digest_service import build_workspace_digest, format_plain_text_digest
+
+        query = Organization.query.filter_by(is_active=True)
+        if org_slug:
+            query = query.filter_by(slug=org_slug.strip().lower())
+
+        orgs = query.all()
+        if not orgs:
+            click.echo("No matching active organizations found.")
+            return
+
+        for org in orgs:
+            if org.settings and org.settings.daily_digest_mode == "off":
+                click.echo(f"[{org.slug}] Daily digest disabled (mode=off). Skipping.")
+                continue
+
+            lead_or_admin = (
+                User.query.filter(
+                    User.organization_id == org.id,
+                    User.is_active.is_(True),
+                    User.role.in_(("super_admin", "project_lead")),
+                )
+                .order_by(User.id.asc())
+                .first()
+            )
+            if lead_or_admin is None:
+                continue
+
+            digest = build_workspace_digest(lead_or_admin)
+            report = format_plain_text_digest(org, digest)
+            click.echo("=" * 60)
+            click.echo(report)

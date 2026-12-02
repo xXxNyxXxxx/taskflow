@@ -1,6 +1,8 @@
 from urllib.parse import urlsplit
 from flask import current_app, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required, login_user, logout_user
+from datetime import date
+from app.services.digest_service import acknowledge_user_digest, build_workspace_digest
 
 from app.blueprints.auth import auth_bp
 from app.blueprints.auth.forms import LoginForm, SignupForm
@@ -23,9 +25,27 @@ def is_safe_redirect(target: str | None) -> bool:
 @auth_bp.route("/")
 @login_required
 def dashboard():
-    """Tenant-scoped landing dashboard (expanded with live metrics in Phases 3-5)."""
+    """Tenant-scoped landing dashboard with live Phase 4 digest & recognition metrics."""
     org = current_user.organization
-    return render_template("auth/dashboard.html", org=org)
+    digest = build_workspace_digest(current_user)
+    seen_today = bool(
+        current_user.last_digest_seen_at
+        and current_user.last_digest_seen_at.date() == date.today()
+    )
+    return render_template(
+        "auth/dashboard.html",
+        org=org,
+        digest=digest,
+        seen_today=seen_today,
+    )
+
+
+@auth_bp.post("/digest/acknowledge")
+@login_required
+def acknowledge_digest():
+    acknowledge_user_digest(current_user)
+    flash("Daily workspace digest marked as reviewed.", "info")
+    return redirect(url_for("auth.dashboard"))
 
 
 @auth_bp.route("/login", methods=["GET", "POST"])

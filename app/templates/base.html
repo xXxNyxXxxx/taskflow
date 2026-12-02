@@ -64,6 +64,7 @@
         </span>
         <a href="{{ url_for('auth.dashboard') }}" class="tf-btn" style="border: none; background: transparent;">Overview</a>
         <a href="{{ url_for('projects.index') }}" class="tf-btn" style="border: none; background: transparent;">Projects</a>
+        <a href="{{ url_for('calendar.index') }}" class="tf-btn" style="border: none; background: transparent;">Calendar</a>
         {% if current_user.is_super_admin %}
           <a href="{{ url_for('admin.governance') }}" class="tf-btn" style="border: none; background: transparent; justify-content: space-between;">
             <span>Team &amp; Governance</span>
