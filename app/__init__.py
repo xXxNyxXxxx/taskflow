@@ -130,6 +130,7 @@ def create_app(config_name: str | None = None) -> Flask:
     from app.blueprints.projects import projects_bp
     from app.blueprints.calendar import calendar_bp
     from app.blueprints.portal import portal_bp
+    from app.blueprints.analytics import analytics_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(admin_bp)
@@ -138,6 +139,7 @@ def create_app(config_name: str | None = None) -> Flask:
     app.register_blueprint(calendar_bp)
     limiter.limit("30 per minute")(portal_bp)
     app.register_blueprint(portal_bp)
+    app.register_blueprint(analytics_bp)
 
     @app.get("/health")
     def health_check():

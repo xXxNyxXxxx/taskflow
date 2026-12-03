@@ -1,0 +1,242 @@
+{% extends "base.html" %}
+{% block title %}Workspace Analytics · {{ brand_name }}{% endblock %}
+
+{% block extra_head %}
+<style>
+  .tf-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.82rem;
+  }
+  .tf-table th {
+    text-align: left;
+    padding: 0.5rem 0.6rem;
+    border-bottom: 1px solid var(--border-subtle);
+    color: var(--text-secondary);
+    font-weight: 600;
+    font-size: 0.76rem;
+  }
+  .tf-table td {
+    padding: 0.55rem 0.6rem;
+    border-bottom: 1px solid var(--border-subtle);
+    vertical-align: middle;
+  }
+  .tf-bar-track {
+    width: 100%;
+    min-width: 90px;
+    height: 8px;
+    border-radius: 999px;
+    background-color: var(--bg-sidebar);
+    border: 1px solid var(--border-subtle);
+    overflow: hidden;
+  }
+  .tf-bar-fill {
+    height: 100%;
+    background-color: var(--accent-primary);
+  }
+</style>
+{% endblock %}
+
+{% block page_header %}
+<div style="display: flex; align-items: center; gap: 0.65rem;">
+  <h1 style="margin: 0; font-size: 1.05rem; font-weight: 600;">Workspace Analytics</h1>
+  <span class="tf-pill">Lead &amp; Admin Governance Report</span>
+</div>
+{% endblock %}
+
+{% block content %}
+<!-- Top Delivery & SLA KPIs -->
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 1rem; margin-bottom: 1.25rem;">
+  <div class="tf-card">
+    <div style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 0.25rem;">On-Time Delivery Rate</div>
+    <div style="font-size: 1.25rem; font-weight: 600;">
+      {% if report.on_time_rate_pct is not none %}
+        {{ report.on_time_rate_pct }}%
+        <span style="font-size: 0.76rem; font-weight: 400; color: var(--text-secondary);">
+          ({{ report.on_time_count }}/{{ report.completed_deliverables }} on time)
+        </span>
+      {% else %}
+        — <span style="font-size: 0.76rem; font-weight: 400; color: var(--text-secondary);">No completed deliverables yet</span>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="tf-card">
+    <div style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 0.25rem;">Deliverables Completed</div>
+    <div style="font-size: 1.25rem; font-weight: 600;">
+      {{ report.completed_deliverables }} / {{ report.total_deliverables }}
+      <span style="font-size: 0.76rem; font-weight: 400; color: var(--text-secondary);">
+        across {{ report.active_projects }} active project(s)
+      </span>
+    </div>
+  </div>
+
+  <div class="tf-card">
+    <div style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 0.25rem;">Deadline Extensions</div>
+    <div style="font-size: 1.15rem; font-weight: 600;">
+      {{ report.total_extensions }}
+      <span style="font-size: 0.76rem; font-weight: 400; color: var(--text-secondary);">
+        ({{ report.client_ext_count }} client · {{ report.internal_ext_count }} internal)
+      </span>
+    </div>
+  </div>
+
+  <div class="tf-card">
+    <div style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 0.25rem;">Active Blockers</div>
+    <div style="font-size: 1.25rem; font-weight: 600; color: {% if report.open_blockers_count > 0 %}var(--status-urgent){% else %}var(--text-primary){% endif %};">
+      {{ report.open_blockers_count }}
+      <span style="font-size: 0.76rem; font-weight: 400; color: var(--text-secondary);">
+        open of {{ report.total_blockers }} logged
+      </span>
+    </div>
+  </div>
+</div>
+
+<!-- Project Health & Blocker Bottlenecks -->
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 1rem; margin-bottom: 1.25rem;">
+  <!-- Project Delivery Health -->
+  <div class="tf-card" style="overflow-x: auto;">
+    <div style="font-weight: 600; font-size: 0.92rem; margin-bottom: 0.65rem;">
+      Project Delivery Health ({{ report.project_rows|length }})
+    </div>
+    {% if report.project_rows %}
+      <table class="tf-table">
+        <thead>
+          <tr>
+            <th>Project</th>
+            <th>Progress</th>
+            <th>Risks</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in report.project_rows %}
+            <tr>
+              <td>
+                <a href="{{ url_for('projects.board', project_id=p.id) }}" style="font-weight: 600; color: var(--text-primary); text-decoration: none;">
+                  {{ p.title }}
+                </a>
+                <div style="font-size: 0.74rem; color: var(--text-secondary);">
+                  Lead: {{ p.lead_name }} · Target {{ p.est_completion_date.strftime('%Y-%m-%d') }}
+                </div>
+              </td>
+              <td>
+                <div style="display: flex; align-items: center; gap: 0.45rem;">
+                  <div class="tf-bar-track">
+                    <div class="tf-bar-fill" style="width: {{ p.completion_pct }}%;"></div>
+                  </div>
+                  <span style="font-size: 0.75rem; white-space: nowrap;">
+                    {{ p.completed_deliverables }}/{{ p.total_deliverables }} ({{ p.completion_pct }}%)
+                  </span>
+                </div>
+              </td>
+              <td>
+                {% if p.overdue_count > 0 %}
+                  <span class="tf-pill tf-pill-urgent">{{ p.overdue_count }} overdue</span>
+                {% endif %}
+                {% if p.blocked_count > 0 %}
+                  <span class="tf-pill tf-pill-pending">{{ p.blocked_count }} blocked</span>
+                {% endif %}
+                {% if p.overdue_count == 0 and p.blocked_count == 0 %}
+                  <span style="font-size: 0.75rem; color: var(--text-secondary);">On track</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <div style="font-size: 0.82rem; color: var(--text-secondary);">No projects created in this workspace yet.</div>
+    {% endif %}
+  </div>
+
+  <!-- Blocker Bottleneck Breakdown -->
+  <div class="tf-card" style="overflow-x: auto;">
+    <div style="font-weight: 600; font-size: 0.92rem; margin-bottom: 0.65rem;">
+      Blocker &amp; Escalation Bottlenecks
+    </div>
+    <table class="tf-table">
+      <thead>
+        <tr>
+          <th>Category</th>
+          <th>Open</th>
+          <th>Resolved</th>
+          <th>Avg Turnaround</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for b in report.blocker_breakdown %}
+          <tr>
+            <td><strong>{{ b.label }}</strong></td>
+            <td>
+              {% if b.open_count > 0 %}
+                <span class="tf-pill tf-pill-urgent">{{ b.open_count }}</span>
+              {% else %}
+                0
+              {% endif %}
+            </td>
+            <td>{{ b.resolved_count }}</td>
+            <td>
+              {% if b.avg_resolution_hours is not none %}
+                {{ b.avg_resolution_hours }}h
+              {% else %}
+                <span style="color: var(--text-secondary);">—</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Teammate Workload & Recognition Distribution -->
+<div class="tf-card" style="overflow-x: auto;">
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.65rem;">
+    <strong style="font-size: 0.92rem;">Team Workload &amp; Delivery Balance</strong>
+    <span style="font-size: 0.76rem; color: var(--text-secondary);">Includes active top-level tasks &amp; subtasks</span>
+  </div>
+  <table class="tf-table">
+    <thead>
+      <tr>
+        <th>Team Member</th>
+        <th>Role &amp; Specialty</th>
+        <th>Open Tasks</th>
+        <th>Blocked</th>
+        <th>Overdue</th>
+        <th>Completed</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for w in report.workload_rows %}
+        <tr>
+          <td>
+            <strong>{{ w.full_name }}</strong>
+            {% if report.recognition.enabled %}
+              <span class="tf-pill" style="margin-left: 0.35rem; text-transform: capitalize; font-size: 0.68rem;">{{ w.current_tier }}</span>
+            {% endif %}
+          </td>
+          <td style="text-transform: capitalize; color: var(--text-secondary);">
+            {{ w.role.replace('_', ' ') }}{% if w.specialty_tag %} · {{ w.specialty_tag }}{% endif %}
+          </td>
+          <td><strong>{{ w.open_count }}</strong></td>
+          <td>
+            {% if w.blocked_count > 0 %}
+              <span class="tf-pill tf-pill-urgent">{{ w.blocked_count }}</span>
+            {% else %}
+              0
+            {% endif %}
+          </td>
+          <td>
+            {% if w.overdue_count > 0 %}
+              <span class="tf-pill tf-pill-urgent">{{ w.overdue_count }}</span>
+            {% else %}
+              0
+            {% endif %}
+          </td>
+          <td>{{ w.done_count }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

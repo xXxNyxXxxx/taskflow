@@ -291,7 +291,7 @@ def create_share_link(project_id: int):
         session[f"fresh_share_url_{project_id}"] = url_for(
             "portal.view", raw_token=raw_token, _external=True
         )
-        flash("Client preview link generated. Copy it now—it is shown only once.", "success")
+        flash("Client preview link generated. Copy it now it is shown only once.", "success")
     except ShareServiceError as exc:
         flash(str(exc), "danger")
     return redirect(url_for("projects.board", project_id=project_id))

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{{ project.title }} {{ brand_name }}{% endblock %}
+{% block title %}{{ project.title }} · {{ brand_name }}{% endblock %}
 
 {% block extra_head %}
 <style>
@@ -239,10 +239,14 @@
       </details>
 
       <!-- Read-Only Client Share Link Controls (Phase 5) -->
-      {% if current_user.organization.settings and current_user.organization.settings.allow_client_share_links %}
-        <details class="tf-card" style="padding: 0.55rem 0.85rem;" {% if fresh_share_url %}open{% endif %}>
-          <summary style="margin: 0; font-weight: 600; font-size: 0.84rem;">Client Portal</summary>
-          <div style="margin-top: 0.75rem; display: flex; flex-direction: column; gap: 0.6rem; min-width: 290px;">
+      <details class="tf-card" style="padding: 0.55rem 0.85rem;" {% if fresh_share_url %}open{% endif %}>
+        <summary style="margin: 0; font-weight: 600; font-size: 0.84rem;">Client Portal</summary>
+        <div style="margin-top: 0.75rem; display: flex; flex-direction: column; gap: 0.6rem; min-width: 290px;">
+          {% if current_user.organization.settings and not current_user.organization.settings.allow_client_share_links %}
+            <div style="font-size: 0.76rem; color: var(--status-urgent);">
+              Client share links are disabled in <a href="{{ url_for('admin.settings') }}">Workspace Settings</a>.
+            </div>
+          {% else %}
             {% if fresh_share_url %}
               <div style="padding: 0.45rem 0.55rem; border-radius: var(--radius-sm); background-color: var(--bg-main); border: 1px solid var(--accent-primary); font-family: monospace; font-size: 0.74rem; word-break: break-all;">
                 {{ fresh_share_url }}
@@ -278,9 +282,9 @@
                 </button>
               </form>
             {% endif %}
-          </div>
-        </details>
-      {% endif %}
+          {% endif %}
+        </div>
+      </details>
 
       <!-- Archive or Request Project Deletion -->
       <details class="tf-card" style="padding: 0.55rem 0.85rem;">
@@ -308,7 +312,7 @@
             </div>
           {% elif has_pending_delete_request %}
             <div style="font-size: 0.76rem; color: var(--accent-primary); padding-top: 0.5rem; border-top: 1px solid var(--border-subtle);">
-              Deletion request submitted.. awaiting Super Admin approval.
+              Deletion request submitted — awaiting Super Admin approval.
             </div>
           {% else %}
             <form method="POST" action="{{ url_for('projects.request_delete', project_id=project.id) }}" style="display: flex; flex-direction: column; gap: 0.35rem; padding-top: 0.5rem; border-top: 1px solid var(--border-subtle);">
