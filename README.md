@@ -1,11 +1,11 @@
-# TaskFlow — Personal Quick-Start & Cheat Sheet
+# TaskFlow Personal Quick-Start & Cheat Sheet
 
 A multi-tenant, white-label Kanban project management & delivery governance app built with **Python / Flask, SQLAlchemy, PostgreSQL, and Bootstrap**.
 
 ## Documentation
 
-* **[User Manual](docs/USER_MANUAL.md)** — End-user, Super Admin, Project Lead, and Client Portal guide
-* **[Developer Manual](docs/DEVELOPER_MANUAL.md)** — System architecture, ER diagram, RBAC, API reference, and deployment guide
+* **[User Manual](docs/images/TaskFlow_User_Manual.md)** — End-user, Super Admin, Project Lead, and Client Portal guide
+* **[Developer Manual](docs/TaskFlow_Developer_Manual.md)** — System architecture, ER diagram, RBAC, API reference, and deployment guide
 
 ## 1. Quick Start (Coming Back After a Break)
 
