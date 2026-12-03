@@ -305,3 +305,91 @@ def test_cross_tenant_invite_revocation_blocked(client, db_session):
     assert b"Invite code not found in your workspace." in res.data
     db_session.refresh(invite_b)
     assert invite_b.is_revoked is False
+
+
+
+
+from app.models import Organization, User
+
+
+def test_cli_create_tenant_provisioning_and_validation(app, db_session):
+    runner = app.test_cli_runner()
+
+    # 1. Happy path: auto-generates slug, provisions default settings, creates super_admin
+    res_ok = runner.invoke(
+        args=[
+            "create-tenant",
+            "--name",
+            "Nova Creative Studio",
+            "--admin-email",
+            "Admin@NovaCreative.dev",
+            "--admin-name",
+            "Nova Admin",
+            "--password",
+            "NovaStudio2026!",
+        ]
+    )
+    assert res_ok.exit_code == 0
+    assert "Created tenant 'Nova Creative Studio'" in res_ok.output
+
+    org = Organization.query.filter_by(slug="nova-creative-studio").first()
+    assert org is not None
+    assert org.is_active is True
+    assert org.settings is not None
+
+    admin = User.query.filter_by(email="admin@novacreative.dev").first()
+    assert admin is not None
+    assert admin.organization_id == org.id
+    assert admin.role == "super_admin"
+    assert admin.is_active is True
+
+    # 2. Duplicate slug is rejected cleanly
+    res_dup_slug = runner.invoke(
+        args=[
+            "create-tenant",
+            "--name",
+            "Nova Creative Studio",
+            "--admin-email",
+            "other@novacreative.dev",
+            "--admin-name",
+            "Other Admin",
+            "--password",
+            "NovaStudio2026!",
+        ]
+    )
+    assert res_dup_slug.exit_code != 0
+    assert "already exists" in res_dup_slug.output
+
+    # 3. Duplicate email across tenants is rejected cleanly
+    res_dup_email = runner.invoke(
+        args=[
+            "create-tenant",
+            "--name",
+            "Second Studio",
+            "--admin-email",
+            "admin@novacreative.dev",
+            "--admin-name",
+            "Second Admin",
+            "--password",
+            "NovaStudio2026!",
+        ]
+    )
+    assert res_dup_email.exit_code != 0
+    assert "already exists" in res_dup_email.output
+
+    # 4. Short password (< 8 chars) is rejected
+    res_short_pw = runner.invoke(
+        args=[
+            "create-tenant",
+            "--name",
+            "Short PW Studio",
+            "--admin-email",
+            "short@studio.dev",
+            "--admin-name",
+            "Short Admin",
+            "--password",
+            "1234567",
+        ]
+    )
+    assert res_short_pw.exit_code != 0
+    assert "at least 8 characters" in res_short_pw.output

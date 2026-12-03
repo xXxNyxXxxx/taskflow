@@ -1,3 +1,4 @@
+import re
 import hashlib
 import secrets
 from datetime import date, datetime, timedelta, timezone
@@ -348,3 +349,56 @@ def register_cli_commands(app: Flask) -> None:
             report = format_plain_text_digest(org, digest)
             click.echo("=" * 60)
             click.echo(report)
+
+    @app.cli.command("create-tenant")
+    @click.option("--name", required=True, help="Organization display name (e.g., 'Acme Studio').")
+    @click.option("--slug", default=None, help="Optional URL-safe slug (auto-generated from name if omitted).")
+    @click.option("--admin-email", required=True, help="Email address for the initial Super Admin.")
+    @click.option("--admin-name", required=True, help="Full name for the initial Super Admin.")
+    @click.option("--password", required=True, help="Initial Super Admin password (min 8 characters).")
+    def create_tenant_command(
+        name: str,
+        slug: str | None,
+        admin_email: str,
+        admin_name: str,
+        password: str,
+    ):
+        """Provision a new isolated workspace tenant and its initial Super Admin."""
+        clean_name = name.strip()
+        if not clean_name:
+            raise click.ClickException("Organization name cannot be empty.")
+
+        raw_slug = (slug or clean_name).strip().lower()
+        clean_slug = re.sub(r"[^a-z0-9]+", "-", raw_slug).strip("-")
+        if not clean_slug:
+            raise click.ClickException("Could not derive a valid slug. Provide --slug explicitly.")
+
+        clean_email = admin_email.strip().lower()
+        clean_admin_name = admin_name.strip()
+        if len(password) < 8:
+            raise click.ClickException("Password must be at least 8 characters long.")
+
+        if Organization.query.filter_by(slug=clean_slug).first():
+            raise click.ClickException(f"An organization with slug '{clean_slug}' already exists.")
+
+        if User.query.filter_by(email=clean_email).first():
+            raise click.ClickException(f"A user with email '{clean_email}' already exists.")
+
+        org = Organization(name=clean_name, slug=clean_slug, is_active=True)
+        db.session.add(org)
+        db.session.flush()  # Auto-provisions default OrganizationSettings
+
+        admin_user = User(
+            organization_id=org.id,
+            email=clean_email,
+            password_hash=generate_password_hash(password),
+            full_name=clean_admin_name,
+            role="super_admin",
+            is_active=True,
+            current_tier="slate",
+        )
+        db.session.add(admin_user)
+        db.session.commit()
+
+        click.echo(f"Created tenant '{org.name}' (slug: {org.slug}, id: {org.id})")
+        click.echo(f"Super Admin: {admin_user.full_name} <{admin_user.email}>")
