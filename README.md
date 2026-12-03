@@ -1,33 +1,85 @@
-# TaskFlow
+# TaskFlow — Personal Quick-Start & Cheat Sheet
 
-A multi-tenant Kanban and project management platform built with Flask. TaskFlow combines white-label organization governance, 2-tier task hierarchies, cascading deadline controls, revocable `.ics` calendar feeds, and formula-escaped reporting exports inside a modular application factory architecture.
+A multi-tenant, white-label Kanban project management & delivery governance app built with **Python / Flask, SQLAlchemy, PostgreSQL, and Bootstrap**.
 
----
+## Documentation
 
-## Key Capabilities
+* **[User Manual](docs/USER_MANUAL.md)** — End-user, Super Admin, Project Lead, and Client Portal guide
+* **[Developer Manual](docs/DEVELOPER_MANUAL.md)** — System architecture, ER diagram, RBAC, API reference, and deployment guide
 
-* **Multi-Tenant Governance & White-Labeling:** Organization provisioning via validated invite codes, role-based access control (RBAC), Super Admin branding controls (`OrganizationSettings`), and dynamic zero-flash theme rendering (`Calm Alabaster` & `Warm Charcoal`).
-* **2-Tier Task & Kanban Workflow:** Interactive AJAX Kanban boards (`X-CSRFToken` protected), parent/subtask hierarchies, deadline extension requests with cascading date caps, and a personal *My Focus* drawer.
-* **Operational Governance & Recognition:** Emergency lead handovers, soft member removal, immutable `AuditLog` tracking, and idempotent `PointLedger` tier calculations.
-* **Calendar Projections & Revocable Feeds:** JSON/UI calendar views paired with user-scoped, revocable `.ics` subscription tokens.
-* **Analytics & Hardened Exports:** Interactive Chart.js dashboards alongside CSV/Excel (formula-injection escaped) and PDF (HTML-escaped) export pipelines.
+## 1. Quick Start (Coming Back After a Break)
 
----
+```bash
+# 1. Activate virtual environment (Windows Git Bash)
+source .venv/Scripts/activate
 
-## Architecture Overview
+# 2. Run all automated tests (should pass 32/32)
+pytest -v
 
-TaskFlow separates HTTP routing, domain logic, and persistence into distinct layers:
+# 3. Start local dev server -> http://127.0.0.1:5000
+flask run
+```
 
-```text
-taskflow/
-├── run.py                  # WSGI entry point & custom Flask CLI commands (e.g., flask seed-dev)
-├── config.py               # Environment configs (Development, Testing, Production)
-├── requirements.txt
-└── app/
-    ├── __init__.py         # create_app() factory, Blueprint registration, security headers
-    ├── extensions.py       # SQLAlchemy, Migrate, LoginManager, CSRFProtect, Limiter
-    ├── models/             # Modular SQLAlchemy models (tenant, user, project, task, governance)
-    ├── services/           # Fat service layer (business rules, date caps, RBAC, audit logging)
-    ├── blueprints/         # Thin HTTP controllers (auth, admin, projects, board, calendar, analytics)
-    ├── static/             # CSS design tokens & vanilla JS AJAX/Chart handlers
-    └── templates/          # Jinja2 templates with zero-flash theme initialization
+*(If your local SQLite DB was wiped or you want fresh demo data, run `flask seed-dev --reset`.)*
+
+## 2. Default Local Dev Logins
+
+Password for all seeded accounts: **`TaskFlowDev123!`**
+
+| Workspace | Role | Email | What to Test | 
+| :--- | :--- | :--- | :--- | 
+| **Aurelia Studio** | `super_admin` | `admin@aurelia.dev` | Workspace Settings, Invite Codes, Analytics, Lead Handover | 
+| **Aurelia Studio** | `project_lead` | `lead@aurelia.dev` | Create Projects, Assign Tasks, Client Portal links, Analytics | 
+| **Aurelia Studio** | `member` | `joey@aurelia.dev` | Accept/Decline Tasks, Kanban Drag-and-Drop, Subtasks, Blockers | 
+| **Aurelia Studio** | `member` | `iris@aurelia.dev` | Pending SLA tasks, Calendar `.ics` feed | 
+| **Northstar Logistics** | `super_admin` | `admin@northstar.dev` | Cross-tenant isolation check (cannot see Aurelia data) | 
+
+## 3. Essential CLI Commands
+
+```bash
+# Spin up a brand-new client workspace (Tenant + Super Admin)
+flask create-tenant \
+  --name "Client Studio" \
+  --admin-email "owner@clientstudio.com" \
+  --admin-name "Client Owner" \
+  --password "StrongPassword2026!"
+
+# Reset and re-seed local dev fixtures
+flask seed-dev --reset
+
+# Print daily operational digests for active workspaces
+flask send-digest
+```
+
+## 4. Environment Variables (`.env` / Render)
+
+```env
+FLASK_APP=run.py
+FLASK_ENV=development          # Use 'production' on Render
+SECRET_KEY=change-me-32-chars  # Generate random hex in production
+DATABASE_URL=sqlite:///taskflow.db
+TENANCY_MODE=private           # 'private' = invite/CLI only | 'saas' = self-serve /signup
+```
+
+## 5. Git & Render Branch Workflow
+
+* **`feat/*`** → Active feature development branches.
+* **`uat-sandbox`** → Deploys to Render UAT staging environment for live testing.
+* **`main`** → Production-ready release branch.
+
+```bash
+# Typical release flow
+git checkout uat-sandbox && git merge <branch> && git push origin uat-sandbox
+git checkout main && git merge <branch> && git push origin main
+```
+
+## 6. Where Key Features Live in the Codebase
+
+* **App Factory & Security Hooks:** `app/__init__.py`
+* **CLI Commands (`create-tenant`, `seed-dev`):** `app/cli.py`
+* **Kanban & Governance Logic:** `app/services/task_service.py` & `app/blueprints/board/`
+* **Client Portal (Read-Only + Redaction):** `app/services/share_service.py` & `app/blueprints/portal/`
+* **Workspace Analytics:** `app/services/analytics_service.py` & `app/blueprints/analytics/`
+* **Recognition Points & Tiers:** `app/services/recognition_service.py`
+* **Calendar & `.ics` Feeds:** `app/services/calendar_service.py` & `app/blueprints/calendar/`
+* **Documentation & Screenshots:** `docs/USER_MANUAL.md`, `docs/DEVELOPER_MANUAL.md`, `docs/images/`

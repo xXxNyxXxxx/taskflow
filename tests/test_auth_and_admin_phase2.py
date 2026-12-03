@@ -306,12 +306,6 @@ def test_cross_tenant_invite_revocation_blocked(client, db_session):
     db_session.refresh(invite_b)
     assert invite_b.is_revoked is False
 
-
-
-
-from app.models import Organization, User
-
-
 def test_cli_create_tenant_provisioning_and_validation(app, db_session):
     runner = app.test_cli_runner()
 
